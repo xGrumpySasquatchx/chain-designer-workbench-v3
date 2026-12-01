@@ -34,7 +34,7 @@ const PROTEIN_ROLES: ProteinRole[] = ['stoichiometry', 'scaffold', 'antigen'];
 const PROTEIN_SCHEMES: ProteinScheme[] = ['together', 'separate'];
 const PROTEIN_STEPS: ProteinStep[] = ['protein', 'con', 'exp'];
 
-const KEY = 'protein-chain-workbench-v3';
+const KEY = 'construct-workbench-v1';
 
 export function defaultState(): State {
   return {

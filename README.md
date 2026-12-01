@@ -1,8 +1,10 @@
-# MsAb construct designer
+# Construct Workbench
 
-A multiple-insert cloning bench for multispecific antibody (MsAb) chain design. The handoff spec and
-the standalone HTML prototype are ported into real React components, and the process flow diagram is
-implemented as an actual state machine rather than a picture.
+`construct-workbench-v1` — a multiple-insert cloning bench for multispecific antibody (MsAb) chain
+design. The handoff spec and the standalone HTML prototype are ported into real React components, and
+the process flow diagram is implemented as an actual state machine rather than a picture.
+
+Live GUI (GitHub Pages): https://xgrumpysasquatchx.github.io/construct-workbench-v1/
 
 The two live views follow the conventions of the tools they stand in for: the design pad follows the
 BioGlyph Design Pad ([docs.bioglyph.app](https://docs.bioglyph.app/)) and the construct map follows

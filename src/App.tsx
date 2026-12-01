@@ -733,7 +733,7 @@ export default function App() {
           onChange={(kind) => setState((s) => ({ ...s, kind }))}
         />
         <div className="tool-brand" title="Design a molecule, register the panel, then build its chains.">
-          Protein Chain Workbench
+          Construct Workbench
         </div>
         {state.kind === 'antibody' ? (
         <>

@@ -16,7 +16,7 @@ export interface Row {
 }
 
 const BUCKET_LABEL = ['In your build', 'Available', 'Ruled out'];
-const LEAD_KEY = 'protein-chain-workbench-v3-lead';
+const LEAD_KEY = 'construct-workbench-v1-lead';
 /** Tall enough for the inferred note, one whole chain, and its CDR1, CDR2, and CDR3 recommendations. */
 const LEAD_DEFAULT = 840;
 const LEAD_PREVIOUS_DEFAULT = 240;
