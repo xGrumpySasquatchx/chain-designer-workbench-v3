@@ -107,9 +107,9 @@ def core(title: str) -> str:
     return f"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/">
   <dc:title>{escape(title)}</dc:title>
-  <dc:subject>Protein Chain Workbench, version 3</dc:subject>
-  <dc:creator>Protein Chain Workbench</dc:creator>
-  <cp:lastModifiedBy>Protein Chain Workbench</cp:lastModifiedBy>
+  <dc:subject>Construct Workbench, version 1</dc:subject>
+  <dc:creator>Construct Workbench</dc:creator>
+  <cp:lastModifiedBy>Construct Workbench</cp:lastModifiedBy>
 </cp:coreProperties>
 """
 
@@ -166,7 +166,7 @@ def write_docx(path: Path, title: str, blocks: list[tuple[str, str]]) -> None:
 
 ANTIBODY: list[tuple[str, str]] = [
     ("title", "Antibody user guide"),
-    ("sub", "Protein Chain Workbench, version 3  ·  1 November 2026"),
+    ("sub", "Construct Workbench, version 1  ·  1 November 2026"),
     (
         "p",
         "Use Antibody when the molecule is an antibody panel: a registered panel from Luma, or a panel you design in the workbench. The path runs from the request, through the chain and the construct, to expression, a recipe report, and a GaaL assembly job.",
@@ -321,7 +321,7 @@ ANTIBODY: list[tuple[str, str]] = [
 
 PROTEIN: list[tuple[str, str]] = [
     ("title", "Protein user guide"),
-    ("sub", "Protein Chain Workbench, version 3  ·  1 November 2026"),
+    ("sub", "Construct Workbench, version 1  ·  1 November 2026"),
     (
         "p",
         "Use Protein when the molecule is a receptor, a scaffold, or an antigen, rather than an antibody panel. You bring in a sequence, inspect it, place it on a cloning panel, choose the construct scheme, and set the expression strategy. The Viewer then publishes a recipe and copies a GaaL assembly job.",

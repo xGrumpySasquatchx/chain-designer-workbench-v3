@@ -9,7 +9,7 @@ import {
 } from '../model/sequences';
 import type { Chain } from '../model/types';
 
-const ID_KEY = 'protein-chain-workbench-v3-seq-id';
+const ID_KEY = 'construct-workbench-v1-seq-id';
 const ID_DEFAULT = 360;
 
 function loadIdWidth(): number {
