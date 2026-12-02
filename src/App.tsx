@@ -39,10 +39,11 @@ import {
   TARGET_CLASSES,
   codonTableName,
   hostById,
+  planFullyRegistered,
   planReady,
   scenarioById,
+  scenarioLabel,
   registerExpression,
-  registrationMatches,
   withHost,
 } from './model/expression';
 import { constructSchemes, constructsProduced, polypeptides } from './model/inference';
@@ -684,8 +685,10 @@ export default function App() {
     ];
   });
   const expressionVectors = [...model.buildV].sort();
-  const expressionRegistered = state.expressionRegistrations.some((record) =>
-    registrationMatches(record, state.expression, expressionVectors),
+  const expressionRegistered = planFullyRegistered(
+    state.expressionRegistrations,
+    state.expression,
+    expressionVectors,
   );
   const canRegister = planReady(state.expression) && expressionVectors.length > 0 && !expressionRegistered;
   const registerTitle = !planReady(state.expression)
@@ -702,7 +705,7 @@ export default function App() {
             id: 'plan',
             label: hostById(state.expression.host).name,
             note: [
-              state.expression.mode ? scenarioById(state.expression.mode).name : 'Choose transient or stable',
+              scenarioLabel(state.expression.modes),
               TARGET_CLASSES.find((target) => target.id === state.expression.targetClass)?.label ?? '',
               state.expression.codon
                 ? (CODON_METHODS.find((method) => method.id === state.expression.codon)?.label ?? '')
@@ -744,9 +747,9 @@ export default function App() {
           builds={variantList(state.variants).length}
           requestCount={`${state.requests.filter((r) => r.status === 'draft').length} drafts · ${book.panels.length} panels`}
           expressionCount={
-            state.expression.mode || state.expression.host
+            state.expression.modes.length || state.expression.host
               ? [
-                  state.expression.mode ? scenarioById(state.expression.mode).name : null,
+                  state.expression.modes.length ? scenarioLabel(state.expression.modes) : null,
                   state.expression.host ? hostById(state.expression.host).name : null,
                   state.expressionRegistrations.length ? String(state.expressionRegistrations.length) : null,
                 ]
@@ -791,19 +794,21 @@ export default function App() {
                   ? `${cloningPanel(state.proteinDrafts).members.length} · ${cloningPanel(state.proteinDrafts).ratio}`
                   : 'choose'
               }
-              expressionCount={
-                state.proteinExpression.mode || state.proteinExpression.host
-                  ? [
-                      state.proteinExpression.mode ? scenarioById(state.proteinExpression.mode).name : null,
-                      state.proteinExpression.host ? hostById(state.proteinExpression.host).name : null,
-                      state.proteinExpressionRegistrations.length
-                        ? String(state.proteinExpressionRegistrations.length)
-                        : null,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')
-                  : 'choose'
-              }
+                expressionCount={
+                  state.proteinExpression.modes.length || state.proteinExpression.host
+                    ? [
+                        state.proteinExpression.modes.length
+                          ? scenarioLabel(state.proteinExpression.modes)
+                          : null,
+                        state.proteinExpression.host ? hostById(state.proteinExpression.host).name : null,
+                        state.proteinExpressionRegistrations.length
+                          ? String(state.proteinExpressionRegistrations.length)
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')
+                    : 'choose'
+                }
               onStep={(proteinStep) => setState((current) => ({ ...current, proteinStep }))}
             />
             <button
@@ -886,13 +891,16 @@ export default function App() {
           }
           onRegister={() =>
             setState((current) => {
-              const record = proteinRegister(
+              const records = proteinRegister(
                 current.proteinExpressionRegistrations,
                 current.proteinExpression,
                 current.proteinDrafts,
               );
-              if (!record) return current;
-              return { ...current, proteinExpressionRegistrations: [record, ...current.proteinExpressionRegistrations] };
+              if (!records.length) return current;
+              return {
+                ...current,
+                proteinExpressionRegistrations: [...records, ...current.proteinExpressionRegistrations],
+              };
             })
           }
         />
@@ -927,7 +935,7 @@ export default function App() {
                       : 'Select a registered panel'
                   : grain === 'exp'
                     ? [
-                        state.expression.mode ? scenarioById(state.expression.mode).name : 'Choose transient or stable',
+                        scenarioLabel(state.expression.modes),
                         state.expression.host
                           ? hostById(state.expression.host).name
                           : 'choose an expression system',
@@ -1047,7 +1055,7 @@ export default function App() {
               setState((s) => ({ ...s, expression: { ...s.expression, targetClass } }))
             }
             onHost={(host) => setState((s) => ({ ...s, expression: withHost(s.expression, host) }))}
-            onMode={(mode) => setState((s) => ({ ...s, expression: { ...s.expression, mode } }))}
+            onModes={(modes) => setState((s) => ({ ...s, expression: { ...s.expression, modes } }))}
           />
         ) : (
           <FacetRail
@@ -1207,7 +1215,7 @@ export default function App() {
               setState((s) => ({ ...s, expression: { ...s.expression, codonTable } }))
             }
             onCodon={(codon) => setState((s) => ({ ...s, expression: { ...s.expression, codon } }))}
-            onMode={(mode) => setState((s) => ({ ...s, expression: { ...s.expression, mode } }))}
+            onModes={(modes) => setState((s) => ({ ...s, expression: { ...s.expression, modes } }))}
           />
         ) : isVar ? (
           <VariableRegions
@@ -1382,7 +1390,7 @@ export default function App() {
                 })),
                 ratioLines: ratioSummary(ratioPlan).split('\n').filter(Boolean),
                 expressionLines: [
-                  state.expression.mode ? scenarioById(state.expression.mode).name : '',
+                  state.expression.modes.length ? scenarioLabel(state.expression.modes) : '',
                   state.expression.host ? hostById(state.expression.host).name : '',
                   state.expression.codon
                     ? (CODON_METHODS.find((method) => method.id === state.expression.codon)?.label ?? '')
@@ -1403,14 +1411,14 @@ export default function App() {
           onRegister={() => {
             const inserts = expressionRows.map((row) => row.insert);
             setState((s) => {
-              const record = registerExpression(
+              const records = registerExpression(
                 s.expressionRegistrations,
                 s.expression,
                 expressionVectors,
                 inserts,
               );
-              if (!record) return s;
-              return { ...s, expressionRegistrations: [record, ...s.expressionRegistrations] };
+              if (!records.length) return s;
+              return { ...s, expressionRegistrations: [...records, ...s.expressionRegistrations] };
             });
           }}
           expanded={sides.layout.rightOpen}

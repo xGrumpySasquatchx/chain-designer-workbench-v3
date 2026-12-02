@@ -105,7 +105,7 @@ export function loadState(): State {
     if (Array.isArray(r.requests)) base.requests = r.requests.filter(isRequest);
     if (Array.isArray(r.userPanels)) base.userPanels = r.userPanels.filter(isPanel);
     if (Array.isArray(r.userMolecules)) base.userMolecules = r.userMolecules.filter(isMolecule);
-    if (isPlan(r.expression)) base.expression = { ...EMPTY_EXPRESSION, ...r.expression, mode: r.expression.mode ?? null };
+    if (isPlan(r.expression)) base.expression = readPlan(r.expression);
     if (Array.isArray(r.expressionRegistrations)) {
       base.expressionRegistrations = r.expressionRegistrations.flatMap(readRegistration);
     }
@@ -124,7 +124,7 @@ export function loadState(): State {
       });
     }
     if (typeof r.activeProteinId === 'string') base.activeProteinId = r.activeProteinId;
-    if (isPlan(r.proteinExpression)) base.proteinExpression = { ...EMPTY_EXPRESSION, ...r.proteinExpression, mode: r.proteinExpression.mode ?? null };
+    if (isPlan(r.proteinExpression)) base.proteinExpression = readPlan(r.proteinExpression);
     const scheme = oneOf(r.proteinScheme, PROTEIN_SCHEMES);
     if (scheme) base.proteinScheme = scheme;
     const step = oneOf(r.proteinStep, PROTEIN_STEPS);
@@ -154,15 +154,40 @@ function oneOf<T extends string>(value: unknown, list: readonly T[]): T | null {
   return typeof value === 'string' && (list as readonly string[]).includes(value) ? (value as T) : null;
 }
 
+function readModes(value: unknown): ExpressionMode[] {
+  if (!value || typeof value !== 'object') return [];
+  const plan = value as { modes?: unknown; mode?: unknown };
+  if (Array.isArray(plan.modes)) {
+    const listed = plan.modes as unknown[];
+    return MODES.filter((mode) => listed.includes(mode));
+  }
+  const legacy = oneOf(plan.mode, MODES);
+  return legacy ? [legacy] : [];
+}
+
+function readPlan(value: ExpressionPlan | Record<string, unknown>): ExpressionPlan {
+  const plan = value as ExpressionPlan & { mode?: ExpressionMode | null };
+  return {
+    targetClass: plan.targetClass ?? null,
+    host: plan.host ?? null,
+    codonTable: plan.codonTable ?? null,
+    codon: plan.codon ?? null,
+    modes: readModes(plan),
+  };
+}
+
 function isPlan(value: unknown): value is ExpressionPlan {
   if (!value || typeof value !== 'object') return false;
-  const plan = value as ExpressionPlan;
+  const plan = value as ExpressionPlan & { mode?: unknown };
   const targetOk = plan.targetClass === null || oneOf(plan.targetClass, TARGETS) !== null;
   const hostOk = plan.host === null || oneOf(plan.host, HOST_IDS) !== null;
   const codonOk = plan.codon === null || oneOf(plan.codon, CODONS) !== null;
   const tableOk = plan.codonTable === null || typeof plan.codonTable === 'string';
-  const modeOk = plan.mode == null || oneOf(plan.mode, MODES) !== null;
-  return targetOk && hostOk && codonOk && tableOk && modeOk;
+  const modesOk =
+    Array.isArray(plan.modes)
+      ? plan.modes.every((mode) => oneOf(mode, MODES) !== null)
+      : plan.mode == null || oneOf(plan.mode, MODES) !== null;
+  return targetOk && hostOk && codonOk && tableOk && modesOk;
 }
 
 function isRegistration(value: unknown): value is ExpressionRegistration {

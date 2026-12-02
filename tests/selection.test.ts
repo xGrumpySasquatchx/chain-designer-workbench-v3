@@ -15,7 +15,13 @@ import { cellOutline, lattice } from '../src/model/glyph';
 import { archetypeIdsOf, assembleBook, chainUid, newestFirst, newRequest, registerRequest, requestShelf } from '../src/model/luma';
 import { chooseConstruct, constructElementString, searchConstructs } from '../src/model/constructs';
 import { emptySel, matchingIds, resolve, sortedIds } from '../src/model/selection';
-import { EMPTY_EXPRESSION, registerExpression, withHost } from '../src/model/expression';
+import {
+  EMPTY_EXPRESSION,
+  registerExpression,
+  scenarioLabel,
+  toggleExpressionMode,
+  withHost,
+} from '../src/model/expression';
 import { groupConstructs, planCombinations, ungroupConstructs } from '../src/model/combinations';
 import { textPdf } from '../src/model/pdf';
 import { proteinGaalCsv, proteinGaalJobs } from '../src/model/gaal';
@@ -923,20 +929,29 @@ check(
 );
 
 const secreted = withHost(
-  { ...EMPTY_EXPRESSION, targetClass: 'secreted', codon: 'adapt', mode: 'transient' },
+  { ...EMPTY_EXPRESSION, targetClass: 'secreted', codon: 'adapt', modes: ['transient'] },
   'mammalian',
 );
-const first = registerExpression([], secreted, ['pDM-HC-IgG1-WT', 'pDM-LC-kappa-WT'], ['VH', 'VL']);
-const again = registerExpression(first ? [first] : [], secreted, ['pDM-LC-kappa-WT', 'pDM-HC-IgG1-WT'], ['VH', 'VL']);
-const recoded = registerExpression(
-  first ? [first] : [],
+const firstBatch = registerExpression([], secreted, ['pDM-HC-IgG1-WT', 'pDM-LC-kappa-WT'], ['VH', 'VL']);
+const first = firstBatch[0];
+const again = registerExpression(firstBatch, secreted, ['pDM-LC-kappa-WT', 'pDM-HC-IgG1-WT'], ['VH', 'VL']);
+const recodedBatch = registerExpression(
+  firstBatch,
   { ...secreted, codon: 'harmonize' },
   ['pDM-HC-IgG1-WT', 'pDM-LC-kappa-WT'],
   ['VH', 'VL'],
 );
-const stable = registerExpression(
-  [first, recoded].filter((record) => !!record),
-  { ...secreted, mode: 'stable' },
+const recoded = recodedBatch[0];
+const stableBatch = registerExpression(
+  [...firstBatch, ...recodedBatch],
+  { ...secreted, modes: ['stable'] },
+  ['pDM-HC-IgG1-WT', 'pDM-LC-kappa-WT'],
+  ['VH', 'VL'],
+);
+const stable = stableBatch[0];
+const bothBatch = registerExpression(
+  [],
+  { ...secreted, modes: ['transient', 'stable'] },
   ['pDM-HC-IgG1-WT', 'pDM-LC-kappa-WT'],
   ['VH', 'VL'],
 );
@@ -948,17 +963,27 @@ check(
     first.codonTable === 'human' &&
     first.mode === 'transient' &&
     first.vectorIds.join(',') === 'pDM-HC-IgG1-WT,pDM-LC-kappa-WT' &&
-    again === null &&
+    again.length === 0 &&
     recoded?.id === 'EXP-002' &&
     recoded.codon === 'harmonize' &&
     stable?.id === 'EXP-003' &&
-    stable.mode === 'stable',
-  `${first?.id} · ${recoded?.id} · ${stable?.id}`,
+    stable.mode === 'stable' &&
+    bothBatch.length === 2 &&
+    bothBatch[0].mode === 'transient' &&
+    bothBatch[1].mode === 'stable',
+  `${first?.id} · ${recoded?.id} · ${stable?.id} · ${bothBatch.map((record) => record.mode).join('+')}`,
 );
 const membrane = withHost({ ...EMPTY_EXPRESSION, targetClass: 'membrane' }, 'ecoli');
 check(
   'a membrane target keeps E. coli selectable and names its codon table',
   membrane.host === 'ecoli' && membrane.codonTable === 'ecoli-k12',
+);
+check(
+  'production scenarios accept shift multi-select of transient and stable',
+  toggleExpressionMode(['transient'], 'stable', true).join() === 'transient,stable' &&
+    toggleExpressionMode(['transient', 'stable'], 'stable', true).join() === 'transient' &&
+    toggleExpressionMode(['transient'], 'stable', false).join() === 'stable' &&
+    scenarioLabel(['transient', 'stable']) === 'Transient + Stable',
 );
 
 const iggRatio = planChainRatios(seed, ['CH-01', 'CH-18'], new Set(['pDM-HC-IgG1-WT', 'pDM-LC-kappa-WT']), {});

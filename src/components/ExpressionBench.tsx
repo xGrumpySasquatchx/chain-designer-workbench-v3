@@ -9,6 +9,7 @@ import {
   codonTableName,
   hostById,
   targetFit,
+  toggleExpressionMode,
   type FitRate,
 } from '../model/expression';
 import type {
@@ -38,7 +39,7 @@ export function ExpressionRail({
   grip,
   onTarget,
   onHost,
-  onMode,
+  onModes,
 }: {
   plan: ExpressionPlan;
   expanded: boolean;
@@ -47,7 +48,7 @@ export function ExpressionRail({
   grip: ReactNode;
   onTarget: (target: TargetClass) => void;
   onHost: (host: HostId) => void;
-  onMode: (mode: ExpressionMode) => void;
+  onModes: (modes: ExpressionMode[]) => void;
 }) {
   return (
     <aside className={`panel rail${expanded ? '' : ' is-folded'}`} aria-label="Expression">
@@ -73,16 +74,17 @@ export function ExpressionRail({
           </div>
           <div className="facet">
             <h3>Production scenario</h3>
+            <p className="sm">Shift-click to select both.</p>
             {SCENARIOS.map((scenario) => (
-              <label key={scenario.id} className="preset">
-                <input
-                  type="radio"
-                  name="expression-mode"
-                  checked={plan.mode === scenario.id}
-                  onChange={() => onMode(scenario.id)}
-                />
-                <span className="pn">{scenario.name}</span>
-              </label>
+              <button
+                key={scenario.id}
+                type="button"
+                className={`req-row${plan.modes.includes(scenario.id) ? ' on' : ''}`}
+                aria-pressed={plan.modes.includes(scenario.id)}
+                onClick={(event) => onModes(toggleExpressionMode(plan.modes, scenario.id, event.shiftKey))}
+              >
+                <span className="nm">{scenario.name}</span>
+              </button>
             ))}
           </div>
           <div className="src-folder">
@@ -117,7 +119,7 @@ export function ExpressionBench({
   onHost,
   onCodonTable,
   onCodon,
-  onMode,
+  onModes,
   level = 'Level 5',
   emptyInserts = 'Include a chain on Level 1. Its inserts are what this codon table recodes.',
 }: {
@@ -128,7 +130,7 @@ export function ExpressionBench({
   onHost: (host: HostId) => void;
   onCodonTable: (id: string) => void;
   onCodon: (method: CodonMethod) => void;
-  onMode: (mode: ExpressionMode) => void;
+  onModes: (modes: ExpressionMode[]) => void;
   level?: string;
   emptyInserts?: string;
 }) {
@@ -272,17 +274,17 @@ export function ExpressionBench({
         <section className="glyph-panel">
           <h3>3. Production scenario</h3>
           <p className="sm">
-            Transient expression is the discovery default. Stable clonal lines are the manufacturing path. The figures
-            below are for mammalian antibody production in HEK293 and CHO.
+            Transient expression is the discovery default. Stable clonal lines are the manufacturing path. Shift-click to
+            request both. The figures below are for mammalian antibody production in HEK293 and CHO.
           </p>
-          <div className="exp-scenarios" role="radiogroup" aria-label="Production scenario">
+          <div className="exp-scenarios" role="group" aria-label="Production scenario">
             {SCENARIOS.map((scenario) => (
               <button
                 key={scenario.id}
                 type="button"
-                className={plan.mode === scenario.id ? 'on' : ''}
-                aria-pressed={plan.mode === scenario.id}
-                onClick={() => onMode(scenario.id)}
+                className={plan.modes.includes(scenario.id) ? 'on' : ''}
+                aria-pressed={plan.modes.includes(scenario.id)}
+                onClick={(event) => onModes(toggleExpressionMode(plan.modes, scenario.id, event.shiftKey))}
               >
                 <span className="nm">{scenario.name} expression</span>
                 <span className="sm">{scenario.posture}</span>
@@ -295,7 +297,7 @@ export function ExpressionBench({
                 <tr>
                   <th> </th>
                   {SCENARIOS.map((scenario) => (
-                    <th key={scenario.id} className={plan.mode === scenario.id ? 'on' : ''}>
+                    <th key={scenario.id} className={plan.modes.includes(scenario.id) ? 'on' : ''}>
                       {scenario.name}
                     </th>
                   ))}
@@ -314,7 +316,7 @@ export function ExpressionBench({
                   <tr key={key}>
                     <th>{label}</th>
                     {SCENARIOS.map((scenario) => (
-                      <td key={scenario.id} className={plan.mode === scenario.id ? 'on' : ''}>
+                      <td key={scenario.id} className={plan.modes.includes(scenario.id) ? 'on' : ''}>
                         {scenario[key]}
                       </td>
                     ))}
@@ -323,7 +325,11 @@ export function ExpressionBench({
               </tbody>
             </table>
           </div>
-          {plan.mode ? <p className="sm">{SCENARIOS.find((scenario) => scenario.id === plan.mode)?.mechanism}</p> : null}
+          {plan.modes.map((mode) => (
+            <p key={mode} className="sm">
+              {SCENARIOS.find((scenario) => scenario.id === mode)?.mechanism}
+            </p>
+          ))}
           <p className="sm">{STABLE_POOL}</p>
           <p className="sm">{SCENARIO_HANDOFF}</p>
         </section>

@@ -80,7 +80,8 @@ export interface ExpressionPlan {
   host: HostId | null;
   codonTable: string | null;
   codon: CodonMethod | null;
-  mode: ExpressionMode | null;
+  /** One or both production scenarios; empty means none chosen yet. */
+  modes: ExpressionMode[];
 }
 
 export interface ExpressionRegistration {

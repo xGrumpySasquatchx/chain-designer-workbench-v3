@@ -7,9 +7,10 @@ import {
   TARGET_CLASSES,
   codonTableName,
   hostById,
+  planFullyRegistered,
   planReady,
-  registrationMatches,
   scenarioById,
+  scenarioLabel,
   withHost,
 } from '../model/expression';
 import { downloadPdf, textPdf } from '../model/pdf';
@@ -27,7 +28,7 @@ import type {
 function expressionLines(plan: ExpressionPlan, registrations: ExpressionRegistration[]): string[] {
   return [
     plan.targetClass ? (TARGET_CLASSES.find((target) => target.id === plan.targetClass)?.label ?? '') : '',
-    plan.mode ? scenarioById(plan.mode).name : '',
+    plan.modes.length ? scenarioLabel(plan.modes) : '',
     plan.host ? hostById(plan.host).name : '',
     plan.codon ? (CODON_METHODS.find((method) => method.id === plan.codon)?.label ?? '') : '',
     plan.host && plan.codonTable ? codonTableName(plan.host, plan.codonTable) : '',
@@ -90,7 +91,7 @@ export function ProteinStage({
 }) {
   const panel = cloningPanel(drafts);
   const ids = panel.members.map((draft) => draft.id).sort();
-  const registered = registrations.some((record) => registrationMatches(record, expression, ids));
+  const registered = planFullyRegistered(registrations, expression, ids);
   const ready = planReady(expression);
   const canRegister = ready && ids.length > 0 && !registered;
   const registerTitle = !ready
@@ -172,7 +173,7 @@ export function ProteinStage({
           <span className="mono">Expression</span>
           <span>
             {[
-              expression.mode ? scenarioById(expression.mode).name : 'Choose transient or stable',
+              scenarioLabel(expression.modes),
               expression.host ? hostById(expression.host).name : 'choose an expression system',
               expression.codon
                 ? (CODON_METHODS.find((method) => method.id === expression.codon)?.label ?? '')
@@ -197,7 +198,7 @@ export function ProteinStage({
             grip={gripLeft}
             onTarget={(targetClass) => onExpression({ ...expression, targetClass })}
             onHost={setHost}
-            onMode={(mode) => onExpression({ ...expression, mode })}
+            onModes={(modes) => onExpression({ ...expression, modes })}
           />
           <ExpressionBench
             plan={expression}
@@ -220,7 +221,7 @@ export function ProteinStage({
             onHost={setHost}
             onCodonTable={(codonTable) => onExpression({ ...expression, codonTable })}
             onCodon={(codon) => onExpression({ ...expression, codon })}
-            onMode={(mode) => onExpression({ ...expression, mode })}
+            onModes={(modes) => onExpression({ ...expression, modes })}
           />
           {handoff}
         </div>
