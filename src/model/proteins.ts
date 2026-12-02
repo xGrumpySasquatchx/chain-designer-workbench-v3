@@ -557,12 +557,12 @@ export function cloningPanel(drafts: ProteinDraft[]): { members: ProteinDraft[];
   return { members, ratio };
 }
 
-/** Register the panel proteins with the current expression choice. Returns null when that choice is already stored. */
+/** Register the panel proteins with the current expression choice. Empty when that choice is already stored. */
 export function proteinRegister(
   registrations: ExpressionRegistration[],
   expression: ExpressionPlan,
   drafts: ProteinDraft[],
-): ExpressionRegistration | null {
+): ExpressionRegistration[] {
   const panel = cloningPanel(drafts);
   return registerExpression(
     registrations,

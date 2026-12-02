@@ -36,8 +36,23 @@ export const EMPTY_EXPRESSION: ExpressionPlan = {
   host: null,
   codonTable: null,
   codon: null,
-  mode: null,
+  modes: [],
 };
+
+const MODE_ORDER: ExpressionMode[] = ['transient', 'stable'];
+
+/** Plain click replaces the selection; shift-click adds or removes a scenario. */
+export function toggleExpressionMode(
+  modes: ExpressionMode[],
+  id: ExpressionMode,
+  multi: boolean,
+): ExpressionMode[] {
+  if (multi) {
+    const next = modes.includes(id) ? modes.filter((mode) => mode !== id) : [...modes, id];
+    return MODE_ORDER.filter((mode) => next.includes(mode));
+  }
+  return modes.length === 1 && modes[0] === id ? [] : [id];
+}
 
 export interface ProductionScenario {
   id: ExpressionMode;
@@ -89,6 +104,11 @@ export const SCENARIO_HANDOFF =
 
 export function scenarioById(id: ExpressionMode): ProductionScenario {
   return SCENARIOS.find((scenario) => scenario.id === id) ?? SCENARIOS[0];
+}
+
+export function scenarioLabel(modes: ExpressionMode[]): string {
+  if (!modes.length) return 'Choose transient or stable';
+  return modes.map((id) => scenarioById(id).name).join(' + ');
 }
 
 export const TARGET_CLASSES: { id: TargetClass; label: string }[] = [
@@ -226,7 +246,7 @@ export function targetFit(host: HostSystem, target: TargetClass | null): { rate:
 }
 
 export function planReady(plan: ExpressionPlan): boolean {
-  return Boolean(plan.targetClass && plan.host && plan.codonTable && plan.codon && plan.mode);
+  return Boolean(plan.targetClass && plan.host && plan.codonTable && plan.codon && plan.modes.length);
 }
 
 export function withHost(plan: ExpressionPlan, host: HostId): ExpressionPlan {
@@ -235,47 +255,74 @@ export function withHost(plan: ExpressionPlan, host: HostId): ExpressionPlan {
   return { ...plan, host, codonTable };
 }
 
+function sameVectors(record: ExpressionRegistration, vectorIds: string[]): boolean {
+  return record.vectorIds.length === vectorIds.length && record.vectorIds.every((id, i) => id === vectorIds[i]);
+}
+
 export function registrationMatches(
   record: ExpressionRegistration,
   plan: ExpressionPlan,
   vectorIds: string[],
 ): boolean {
-  if (!planReady(plan)) return false;
-  const sameVectors =
-    record.vectorIds.length === vectorIds.length && record.vectorIds.every((id, i) => id === vectorIds[i]);
+  if (!planReady(plan) || plan.modes.length !== 1) return false;
   return (
-    sameVectors &&
+    sameVectors(record, vectorIds) &&
     record.targetClass === plan.targetClass &&
     record.host === plan.host &&
     record.codonTable === plan.codonTable &&
     record.codon === plan.codon &&
-    record.mode === plan.mode
+    record.mode === plan.modes[0]
   );
 }
 
+/** True when every selected production scenario is already registered for these constructs. */
+export function planFullyRegistered(
+  existing: ExpressionRegistration[],
+  plan: ExpressionPlan,
+  vectorIds: string[],
+): boolean {
+  if (!planReady(plan)) return false;
+  const sorted = [...vectorIds].sort();
+  return plan.modes.every((mode) =>
+    existing.some((record) => registrationMatches(record, { ...plan, modes: [mode] }, sorted)),
+  );
+}
+
+/** Register each selected scenario that is not already stored. Empty when nothing new. */
 export function registerExpression(
   existing: ExpressionRegistration[],
   plan: ExpressionPlan,
   vectorIds: string[],
   inserts: string[],
-): ExpressionRegistration | null {
-  if (!planReady(plan) || !plan.targetClass || !plan.host || !plan.codonTable || !plan.codon || !plan.mode) return null;
-  if (!vectorIds.length) return null;
+): ExpressionRegistration[] {
+  if (!planReady(plan) || !plan.targetClass || !plan.host || !plan.codonTable || !plan.codon) return [];
+  if (!vectorIds.length) return [];
   const sorted = [...vectorIds].sort();
-  if (existing.some((record) => registrationMatches(record, plan, sorted))) return null;
-  const n = existing.reduce((max, record) => {
+  let n = existing.reduce((max, record) => {
     const match = /^EXP-(\d+)$/.exec(record.id);
     return match ? Math.max(max, Number(match[1])) : max;
   }, 0);
-  return {
-    id: `EXP-${String(n + 1).padStart(3, '0')}`,
-    targetClass: plan.targetClass,
-    host: plan.host,
-    codonTable: plan.codonTable,
-    codon: plan.codon,
-    mode: plan.mode,
-    vectorIds: sorted,
-    inserts,
-    registeredAt: new Date().toISOString().slice(0, 10),
-  };
+  const created: ExpressionRegistration[] = [];
+  for (const mode of plan.modes) {
+    const single = { ...plan, modes: [mode] };
+    if (
+      existing.some((record) => registrationMatches(record, single, sorted)) ||
+      created.some((record) => registrationMatches(record, single, sorted))
+    ) {
+      continue;
+    }
+    n += 1;
+    created.push({
+      id: `EXP-${String(n).padStart(3, '0')}`,
+      targetClass: plan.targetClass,
+      host: plan.host,
+      codonTable: plan.codonTable,
+      codon: plan.codon,
+      mode,
+      vectorIds: sorted,
+      inserts,
+      registeredAt: new Date().toISOString().slice(0, 10),
+    });
+  }
+  return created;
 }
